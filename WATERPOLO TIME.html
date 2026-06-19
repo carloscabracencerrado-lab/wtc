@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WATERCRONO v2</title>
+
+<style>
+
+body{
+    margin:0;
+    padding:12px;
+    background:#0f172a;
+    color:white;
+    font-family:Arial,sans-serif;
+}
+
+.card{
+    background:#1e293b;
+    border-radius:18px;
+    padding:15px;
+    margin-bottom:12px;
+    box-shadow:0 4px 12px rgba(0,0,0,.3);
+}
+
+.time{
+    font-size:72px;
+    font-weight:bold;
+    text-align:center;
+}
+
+.shot{
+    color:#fbbf24;
+}
+
+.row{
+    display:flex;
+    gap:8px;
+    justify-content:center;
+    flex-wrap:wrap;
+    margin-top:8px;
+}
+
+button{
+    border:none;
+    border-radius:12px;
+    padding:12px 16px;
+    font-size:16px;
+    font-weight:bold;
+}
+
+.success{
+    background:#16a34a;
+    color:white;
+}
+
+.danger{
+    background:#dc2626;
+    color:white;
+}
+
+.primary{
+    background:#2563eb;
+    color:white;
+}
+
+.gray{
+    background:#475569;
+    color:white;
+}
+
+.scoreRow{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+}
+
+.team{
+    flex:1;
+    text-align:center;
+}
+
+.score{
+    font-size:56px;
+    font-weight:bold;
+}
+
+input{
+    padding:8px;
+    border:none;
+    border-radius:8px;
+    width:100px;
+}
+
+h2,h3{
+    text-align:center;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+<label>
+<input
+type="checkbox"
+id="syncMode"
+checked>
+
+Sincronizar partido y posesión
+</label>
+
+</div>
+
+<div class="card">
+
+<h2>
+Cuarto
+<span id="quarter">1</span>
+/
+<span id="totalPeriodsLabel">4</span>
+</h2>
+
+<div id="game" class="time">
+08:00
+</div>
+
+<h2>Posesión</h2>
+
+<div id="shot" class="time shot">
+30
+</div>
+
+</div>
+
+<div class="card">
+
+<h2>Controles</h2>
+
+<div class="row">
+
+<button
+class="success"
+onclick="startGame()">
+▶ Partido
+</button>
+
+<button
+class="danger"
+onclick="pauseGame()">
+⏸ Partido
+</button>
+
+</div>
+
+<div
+class="row"
+id="shotControls">
+
+<button
+class="success"
+onclick="startShot()">
+▶ Posesión
+</button>
+
+<button
+class="danger"
+onclick="pauseShot()">
+⏸ Posesión
+</button>
+
+</div>
+
+<div class="row">
+
+<button
+class="primary"
+onclick="resetShot()">
+↻ Normal
+</button>
+
+<button
+class="primary"
+onclick="resetShot18()">
+↻ 18s
+</button>
+
+</div>
+
+<div class="row">
+
+<button
+class="gray"
+onclick="adjustGame(1)">
++1s Partido
+</button>
+
+<button
+class="gray"
+onclick="adjustGame(-1)">
+-1s Partido
+</button>
+
+</div>
+
+<div class="row">
+
+<button
+class="gray"
+onclick="adjustShot(1)">
++1s Posesión
+</button>
+
+<button
+class="gray"
+onclick="adjustShot(-1)">
+-1s Posesión
+</button>
+
+</div>
+
+</div>
+
+<div class="card">
+
+<div class="scoreRow">
+
+<div class="team">
+
+<h3 id="homeName">
+Local
+</h3>
+
+<div id="home" class="score">
+0
+</div>
+
+<button
+class="success"
+onclick="goal('home',1)">
++Gol
+</button>
+
+<button
+class="danger"
+onclick="goal('home',-1)">
+-Gol
+</button>
+
+</div>
+
+<div class="team">
+
+<h3 id="awayName">
+Visitante
+</h3>
+
+<div id="away" class="score">
+0
+</div>
+
+<button
+class="success"
+onclick="goal('away',1)">
++Gol
+</button>
+
+<button
+class="danger"
+onclick="goal('away',-1)">
+-Gol
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+<div class="card">
+
+<h2>Configuración</h2>
+
+<div class="row">
+
+<input
+id="cfgMin"
+type="number"
+value="8"
+placeholder="Min">
+
+<input
+id="cfgShot"
+type="number"
+value="30"
+placeholder="Posesión">
+
+<input
+id="cfgShort"
+type="number"
+value="18"
+placeholder="Posesión corta">
+
+<input
+id="cfgPeriods"
+type="number"
+value="4"
+placeholder="Cuartos">
+
+</div>
+
+<div class="row">
+
+<input
+id="cfgHome"
+placeholder="Local">
+
+<input
+id="cfgAway"
+placeholder="Visitante">
+
+</div>
+
+<div class="row">
+
+<button
+class="primary"
+onclick="applyCfg()">
+Guardar
+</button>
+
+<button
+class="gray"
+onclick="nextQuarter()">
+Siguiente cuarto
+</button>
+<div class="row">
+
+<button
+class="danger"
+onclick="resetAll()">
+RESET PARTIDO
+</button>
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+let gameSec = 480;
+let shotSec = 30;
+let shotDefault = 30;
+
+let shortPossession = 18;
+let totalPeriods = 4;
+
+let quarter = 1;
+
+let home = 0;
+let away = 0;
+
+let gi = null;
+let si = null;
+
+function vibrateShort(){
+
+    if(navigator.vibrate){
+        navigator.vibrate(30);
+    }
+}
+
+function vibrateLong(){
+
+    if(navigator.vibrate){
+        navigator.vibrate(3000);
+    }
+}
+
+function save(){
+
+    localStorage.setItem(
+        "watercrono_v2",
+        JSON.stringify({
+
+            gameSec,
+            shotSec,
+            shotDefault,
+
+            shortPossession,
+            totalPeriods,
+
+            quarter,
+            home,
+            away,
+
+            homeName:
+                document.getElementById(
+                    "homeName"
+                ).textContent,
+
+            awayName:
+                document.getElementById(
+                    "awayName"
+                ).textContent
+
+        })
+    );
+}
+function resetAll(){
+
+    vibrateLong();
+
+    // Parar cronómetros
+    clearInterval(gi);
+    clearInterval(si);
+
+    gi = null;
+    si = null;
+
+    // Reiniciar tiempos
+    gameSec =
+        (
+            parseInt(
+                document.getElementById(
+                    "cfgMin"
+                ).value
+            ) || 8
+        ) * 60;
+
+    shotDefault =
+        parseInt(
+            document.getElementById(
+                "cfgShot"
+            ).value
+        ) || 30;
+
+    shotSec =
+        shotDefault;
+
+    // Reiniciar marcador
+    home = 0;
+    away = 0;
+
+    // Reiniciar cuartos
+    quarter = 1;
+
+    draw();
+}
+
+function load(){
+
+    let data =
+        JSON.parse(
+            localStorage.getItem(
+                "watercrono_v2"
+            )
+        );
+
+    if(!data) return;
+
+    gameSec =
+        data.gameSec ?? 480;
+
+    shotSec =
+        data.shotSec ?? 30;
+
+    shotDefault =
+        data.shotDefault ?? 30;
+
+    shortPossession =
+        data.shortPossession ?? 18;
+
+    totalPeriods =
+        data.totalPeriods ?? 4;
+
+    quarter =
+        data.quarter ?? 1;
+
+    home =
+        data.home ?? 0;
+
+    away =
+        data.away ?? 0;
+
+    document.getElementById(
+        "homeName"
+    ).textContent =
+        data.homeName || "Local";
+
+    document.getElementById(
+        "awayName"
+    ).textContent =
+        data.awayName || "Visitante";
+}
+
+function formatTime(seconds){
+
+    let m =
+        Math.floor(seconds/60);
+
+    let s =
+        seconds%60;
+
+    return String(m)
+        .padStart(2,"0")
+        + ":" +
+        String(s)
+        .padStart(2,"0");
+}
+
+function draw(){
+
+    document.getElementById(
+        "game"
+    ).textContent =
+        formatTime(gameSec);
+
+    document.getElementById(
+        "shot"
+    ).textContent =
+        shotSec;
+
+    document.getElementById(
+        "home"
+    ).textContent =
+        home;
+
+    document.getElementById(
+        "away"
+    ).textContent =
+        away;
+
+    document.getElementById(
+        "quarter"
+    ).textContent =
+        quarter;
+
+    document.getElementById(
+        "totalPeriodsLabel"
+    ).textContent =
+        totalPeriods;
+
+    save();
+}
+
+function updateSyncUI(){
+
+    document.getElementById(
+        "shotControls"
+    ).style.display =
+
+        document.getElementById(
+            "syncMode"
+        ).checked
+
+        ? "none"
+        : "flex";
+}
+function startGame(){
+
+    vibrateShort();
+
+    if(
+        document.getElementById(
+            "syncMode"
+        ).checked
+    ){
+        startShot();
+    }
+
+    if(gi) return;
+
+    gi = setInterval(()=>{
+
+        if(gameSec > 0){
+
+            gameSec--;
+            draw();
+
+        }else{
+
+            clearInterval(gi);
+            gi = null;
+
+            vibrateLong();
+        }
+
+    },1000);
+}
+
+function pauseGame(){
+
+    vibrateShort();
+
+    if(
+        document.getElementById(
+            "syncMode"
+        ).checked
+    ){
+        pauseShot();
+    }
+
+    clearInterval(gi);
+    gi = null;
+}
+
+function startShot(){
+
+    vibrateShort();
+
+    if(si) return;
+
+    si = setInterval(()=>{
+
+        if(shotSec > 0){
+
+            shotSec--;
+            draw();
+
+        }else{
+
+            clearInterval(si);
+            si = null;
+
+            vibrateLong();
+        }
+
+    },1000);
+}
+
+function pauseShot(){
+
+    vibrateShort();
+
+    clearInterval(si);
+    si = null;
+}
+
+function resetShot(){
+
+    vibrateShort();
+
+    shotSec = shotDefault;
+
+    draw();
+}
+
+function resetShot18(){
+
+    vibrateShort();
+
+    shotSec = shortPossession;
+
+    draw();
+}
+
+function adjustGame(value){
+
+    vibrateShort();
+
+    gameSec =
+        Math.max(
+            0,
+            gameSec + value
+        );
+
+    draw();
+}
+
+function adjustShot(value){
+
+    vibrateShort();
+
+    shotSec =
+        Math.max(
+            0,
+            shotSec + value
+        );
+
+    draw();
+}
+
+function goal(team,value){
+
+    vibrateShort();
+
+    if(team === "home"){
+
+        home =
+            Math.max(
+                0,
+                home + value
+            );
+
+    }else{
+
+        away =
+            Math.max(
+                0,
+                away + value
+            );
+    }
+
+    draw();
+}
+
+function nextQuarter(){
+
+    vibrateShort();
+
+    quarter++;
+
+    if(
+        quarter >
+        totalPeriods
+    ){
+        quarter = 1;
+    }
+
+    draw();
+}
+
+function applyCfg(){
+
+    vibrateShort();
+
+    gameSec =
+
+        (
+            parseInt(
+                document.getElementById(
+                    "cfgMin"
+                ).value
+            ) || 8
+
+        ) * 60;
+
+    shotDefault =
+
+        parseInt(
+            document.getElementById(
+                "cfgShot"
+            ).value
+        ) || 30;
+
+    shortPossession =
+
+        parseInt(
+            document.getElementById(
+                "cfgShort"
+            ).value
+        ) || 18;
+
+    totalPeriods =
+
+        parseInt(
+            document.getElementById(
+                "cfgPeriods"
+            ).value
+        ) || 4;
+
+    shotSec =
+        shotDefault;
+
+    let homeTeam =
+        document.getElementById(
+            "cfgHome"
+        ).value;
+
+    let awayTeam =
+        document.getElementById(
+            "cfgAway"
+        ).value;
+
+    if(homeTeam){
+
+        document.getElementById(
+            "homeName"
+        ).textContent =
+            homeTeam;
+    }
+
+    if(awayTeam){
+
+        document.getElementById(
+            "awayName"
+        ).textContent =
+            awayTeam;
+    }
+
+    draw();
+}
+
+document
+.getElementById(
+    "syncMode"
+)
+.addEventListener(
+    "change",
+    updateSyncUI
+);
+
+load();
+draw();
+updateSyncUI();
+
+</script>
+
+</body>
+</html>
